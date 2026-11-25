@@ -1,7 +1,13 @@
 workflow:
   rules:
+    # Allow Merge Request pipelines
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+    # Allow pipelines on protected branches
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
+
     - when: never
+
 
 stages:
   - runner-test
