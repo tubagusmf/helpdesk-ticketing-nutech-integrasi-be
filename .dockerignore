@@ -1,11 +1,27 @@
+# Git
 .git
+.gitignore
+
+# Environment variables
 .env
 .env.*
 !.env.example
 
+# Application configuration
+config.yml
+dbconfig.yml
+
+# Secrets and credentials
+secrets/
+
+# Runtime files and uploads
 uploads/
+storage/
+
+# Temporary files
 tmp/
 *.log
 
+# Dependencies and coverage
 vendor/
 coverage/

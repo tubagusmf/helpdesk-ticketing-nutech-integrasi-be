@@ -3,29 +3,102 @@ workflow:
     # Allow Merge Request pipelines
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
-    # Allow pipelines on protected branches
+    # Allow pipelines on develop and main
     - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"'
 
     - when: never
 
-
 stages:
   - runner-test
+  - build
 
+# ==========================================
+# STAGE 1: RUNNER VERIFICATION
+# ==========================================
 runner_verification:
   stage: runner-test
 
-  image: alpine:3.22
+  image: alpine:3.23
 
   tags:
     - nutech-rocky9
 
   script:
     - |
-      echo "=================================="
-      echo "GITLAB BACKEND RUNNER BERHASIL"
-      echo "=================================="
+      echo "======================================"
+      echo "BACKEND RUNNER VERIFICATION SUCCESS"
+      echo "======================================"
       echo "Project: ${CI_PROJECT_PATH}"
       echo "Branch: ${CI_COMMIT_REF_NAME}"
       echo "Commit: ${CI_COMMIT_SHORT_SHA}"
-      echo "Backend CI/CD Runner Test SUCCESS"
+
+# ==========================================
+# STAGE 2: BUILD BACKEND DOCKER IMAGE
+# ==========================================
+build_backend_image:
+  stage: build
+
+  image: quay.io/buildah/stable
+
+  tags:
+    - nutech-rocky9
+
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_FORMAT: docker
+
+    IMAGE_SHA: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    IMAGE_BRANCH: "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+
+  script:
+    # Check Buildah
+    - buildah --version
+
+    # Build Docker image
+    - |
+      buildah bud \
+        --pull=always \
+        --format "$BUILDAH_FORMAT" \
+        --file "$CI_PROJECT_DIR/Dockerfile" \
+        --tag "$IMAGE_SHA" \
+        "$CI_PROJECT_DIR"
+
+    # Verify the built image
+    - buildah inspect "$IMAGE_SHA"
+
+    # Do not push images from Merge Request pipelines
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        echo "Merge Request build verification successful."
+        echo "Registry push is skipped."
+        exit 0
+      fi
+
+    # Authenticate to GitLab Container Registry
+    - |
+      printf '%s' "$CI_REGISTRY_PASSWORD" | \
+        buildah login \
+        --username "$CI_REGISTRY_USER" \
+        --password-stdin "$CI_REGISTRY"
+
+    # Push image with commit SHA
+    - buildah push "$IMAGE_SHA" "docker://$IMAGE_SHA"
+
+    # Create branch-specific image tag
+    - buildah tag "$IMAGE_SHA" "$IMAGE_BRANCH"
+
+    # Push branch-specific image
+    - buildah push "$IMAGE_BRANCH" "docker://$IMAGE_BRANCH"
+
+    # Tag latest only from main
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "main" ]; then
+        buildah tag "$IMAGE_SHA" "$CI_REGISTRY_IMAGE:latest"
+        buildah push "$CI_REGISTRY_IMAGE:latest" \
+          "docker://$CI_REGISTRY_IMAGE:latest"
+      fi
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
