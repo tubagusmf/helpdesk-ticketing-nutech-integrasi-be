@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 	"github.com/tubagusmf/helpdesk-ticketing-nutech-integrasi-be/internal/model"
@@ -18,7 +19,35 @@ func NewLocationUsecase(locationRepo model.ILocationRepository) model.ILocationU
 	}
 }
 
+func normalizeLocationInput(name, codePrefix string) (string, string) {
+	name = strings.TrimSpace(name)
+	codePrefix = strings.ToUpper(strings.TrimSpace(codePrefix))
+
+	return name, codePrefix
+}
+
+// Mengubah error duplicate Code Prefix menjadi pesan yang lebih mudah dipahami
+func handleLocationWriteError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if strings.Contains(
+		strings.ToLower(err.Error()),
+		"idx_locations_code_prefix_active",
+	) {
+		return errors.New("code prefix sudah digunakan oleh location lain")
+	}
+
+	return err
+}
+
 func (u *LocationUsecase) Create(ctx context.Context, in model.LocationInput) (*model.Location, error) {
+	in.Name, in.CodePrefix = normalizeLocationInput(
+		in.Name,
+		in.CodePrefix,
+	)
+
 	log := logrus.WithFields(logrus.Fields{
 		"in": in,
 	})
@@ -29,14 +58,15 @@ func (u *LocationUsecase) Create(ctx context.Context, in model.LocationInput) (*
 	}
 
 	location := model.Location{
-		Name:      in.Name,
-		ProjectID: in.ProjectID,
+		Name:       in.Name,
+		CodePrefix: in.CodePrefix,
+		ProjectID:  in.ProjectID,
 	}
 
 	created, err := u.locationRepo.Create(ctx, location)
 	if err != nil {
 		log.Error("Failed to create location: ", err)
-		return nil, err
+		return nil, handleLocationWriteError(err)
 	}
 
 	return created, nil
@@ -47,7 +77,13 @@ func (u *LocationUsecase) FindAll(ctx context.Context, filter model.Location, pa
 		"filter": filter,
 	})
 
-	locations, total, err := u.locationRepo.FindAll(ctx, filter, page, limit)
+	locations, total, err := u.locationRepo.FindAll(
+		ctx,
+		filter,
+		page,
+		limit,
+	)
+
 	if err != nil {
 		log.Error("Failed to fetch locations: ", err)
 		return nil, 0, err
@@ -85,6 +121,11 @@ func (u *LocationUsecase) FindByProjectID(ctx context.Context, projectID int64) 
 }
 
 func (u *LocationUsecase) Update(ctx context.Context, id int64, in model.UpdateLocationInput) error {
+	in.Name, in.CodePrefix = normalizeLocationInput(
+		in.Name,
+		in.CodePrefix,
+	)
+
 	log := logrus.WithFields(logrus.Fields{
 		"id": id,
 	})
@@ -105,11 +146,12 @@ func (u *LocationUsecase) Update(ctx context.Context, id int64, in model.UpdateL
 	}
 
 	location.Name = in.Name
+	location.CodePrefix = in.CodePrefix
 	location.ProjectID = in.ProjectID
 
 	if err := u.locationRepo.Update(ctx, *location); err != nil {
 		log.Error("Failed to update location: ", err)
-		return err
+		return handleLocationWriteError(err)
 	}
 
 	return nil

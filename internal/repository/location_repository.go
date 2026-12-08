@@ -32,6 +32,7 @@ func (r *LocationRepo) FindByID(ctx context.Context, id int64) (*model.Location,
 	var location model.Location
 
 	err := r.db.WithContext(ctx).
+		Preload("Project").
 		Where("id = ? AND deleted_at IS NULL", id).
 		First(&location).Error
 
@@ -59,10 +60,13 @@ func (r *LocationRepo) FindAll(ctx context.Context, filter model.Location, page 
 		Preload("Project")
 
 	if filter.Name != "" {
+		search := "%" + filter.Name + "%"
+
 		query = query.Where(`
-				locations.name ILIKE ? 
-				OR projects.name ILIKE ?
-			`, "%"+filter.Name+"%", "%"+filter.Name+"%")
+		locations.name ILIKE ?
+		OR locations.code_prefix ILIKE ?
+		OR projects.name ILIKE ?
+	`, search, search, search)
 	}
 
 	if filter.ProjectID != 0 {
@@ -91,9 +95,10 @@ func (r *LocationRepo) Update(ctx context.Context, location model.Location) erro
 		Model(&model.Location{}).
 		Where("id = ? AND deleted_at IS NULL", location.ID).
 		Updates(map[string]interface{}{
-			"name":       location.Name,
-			"project_id": location.ProjectID,
-			"updated_at": location.UpdatedAt,
+			"name":        location.Name,
+			"code_prefix": location.CodePrefix,
+			"project_id":  location.ProjectID,
+			"updated_at":  location.UpdatedAt,
 		}).Error
 }
 

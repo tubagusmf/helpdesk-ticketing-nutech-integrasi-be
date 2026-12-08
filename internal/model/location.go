@@ -6,23 +6,26 @@ import (
 )
 
 type Location struct {
-	ID        int64      `json:"id"`
-	Name      string     `json:"name"`
-	ProjectID int64      `json:"project_id"`
-	Project   Project    `json:"project"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
-	DeletedAt *time.Time `json:"-"`
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	CodePrefix string     `json:"code_prefix"`
+	ProjectID  int64      `json:"project_id"`
+	Project    Project    `json:"project"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+	DeletedAt  *time.Time `json:"-"`
 }
 
 type LocationInput struct {
-	Name      string `json:"name" validate:"required"`
-	ProjectID int64  `json:"project_id" validate:"required"`
+	Name       string `json:"name" validate:"required"`
+	CodePrefix string `json:"code_prefix" validate:"required,min=2,max=10,alphanum"`
+	ProjectID  int64  `json:"project_id" validate:"required"`
 }
 
 type UpdateLocationInput struct {
-	Name      string `json:"name" validate:"required"`
-	ProjectID int64  `json:"project_id" validate:"required"`
+	Name       string `json:"name" validate:"required"`
+	CodePrefix string `json:"code_prefix" validate:"required,min=2,max=10,alphanum"`
+	ProjectID  int64  `json:"project_id" validate:"required"`
 }
 
 type ILocationRepository interface {
