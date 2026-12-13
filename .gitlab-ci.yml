@@ -21,7 +21,7 @@ runner_verification:
   image: alpine:3.23
 
   tags:
-    - nutech-rocky9
+    - nutech-prod
 
   script:
     - |
@@ -41,7 +41,7 @@ build_backend_image:
   image: quay.io/buildah/stable
 
   tags:
-    - nutech-rocky9
+    - nutech-prod
 
   variables:
     STORAGE_DRIVER: vfs
